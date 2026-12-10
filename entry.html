@@ -237,7 +237,7 @@
 
     function showQr(factoryNo) {
         var img = $('qrImg');
-        var url = API_BASE + '/api/devices/' + encodeURIComponent(factoryNo) + '/qr.png';
+        var url = DA.API_BASE + '/api/devices/' + encodeURIComponent(factoryNo) + '/qr.png';
         img.src = url;
         $('qrTitle').textContent = '出厂编号：' + factoryNo;
         $('qrUrl').textContent = '追溯地址由二维码内容决定，下载后扫码即可打开追溯页。';
