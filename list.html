@@ -19,6 +19,8 @@
         label { display: flex; flex-direction: column; font-size: 13px; font-weight: 500; color: #171717; gap: 6px; }
         input, textarea, select { font: inherit; font-size: 14px; color: #0a0a0a; padding: 0 12px; height: 40px; background: #f5f5f5; border: 1px solid transparent; border-radius: 18px; outline: none; transition: border-color .15s, background-color .15s, box-shadow .15s; }
         input::placeholder, textarea::placeholder { color: #737373; }
+        input[type="checkbox"] { width: 16px; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: #fff; accent-color: #0052A5; cursor: pointer; }
+        .card .r input[type="checkbox"] { margin-left: auto; }
         input:focus, textarea:focus, select:focus { background: #fff; border-color: #0052A5; box-shadow: 0 0 0 3px rgba(0,82,165,0.12); }
         table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; background: #fff; border: 1px solid #e5e5e5; border-radius: 24px; overflow: hidden; }
         th, td { border-bottom: 1px solid #e5e5e5; padding: 12px 14px; text-align: left; vertical-align: middle; }
@@ -84,8 +86,15 @@
 
     <div id="msg" class="msg"></div>
 
+    <div class="panel toolbar hidden" id="bulkBar">
+        <span class="muted" id="selCount">已选 0 台</span>
+        <button type="button" class="primary" id="btnBulkQr">批量下载二维码</button>
+        <button type="button" class="danger hidden" id="btnBulkDel">批量删除</button>
+        <button type="button" id="btnClearSel">取消选择</button>
+    </div>
+
     <table class="tbl">
-        <thead><tr><th>出厂编号</th><th>产品型号</th><th>生产批次</th><th>生产日期</th><th>更新时间</th><th>操作</th></tr></thead>
+        <thead><tr><th style="width:36px"><input type="checkbox" id="selAll" aria-label="全选"></th><th>出厂编号</th><th>产品型号</th><th>生产批次</th><th>生产日期</th><th>更新时间</th><th>操作</th></tr></thead>
         <tbody id="rows"></tbody>
     </table>
     <div class="cards" id="cards"></div>
@@ -113,6 +122,7 @@
 (function () {
     var devices = [];
     var editing = null;
+    var selected = {};
     var $ = function (id) { return document.getElementById(id); };
     var DA = window.DeviceAuth;
 
@@ -148,6 +158,12 @@
         return api(path)
             .then(function (d) {
                 devices = d || [];
+                if (!kw) {
+                    // 无搜索条件时，清除已不存在的选中项
+                    Object.keys(selected).forEach(function (k) {
+                        if (!devices.some(function (x) { return x.factory_no === k; })) delete selected[k];
+                    });
+                }
                 $('count').textContent = '共 ' + devices.length + ' 条';
                 render();
             })
@@ -176,29 +192,43 @@
         devices.forEach(function (d) {
             var tr = document.createElement('tr');
             tr.innerHTML =
-                '<td></td><td></td><td></td><td></td><td></td><td class="act">' + actionButtons(d) + '</td>';
-            tr.children[0].textContent = d.factory_no;
-            tr.children[1].textContent = d.model;
-            tr.children[2].textContent = d.batch;
-            tr.children[3].textContent = d.production_date;
-            tr.children[4].textContent = formatTime(d.updated_at);
+                '<td><input type="checkbox" class="rowSel"></td><td></td><td></td><td></td><td></td><td></td><td class="act">' + actionButtons(d) + '</td>';
+            var cb = tr.children[0].firstChild;
+            cb.dataset.no = d.factory_no;
+            cb.checked = !!selected[d.factory_no];
+            tr.children[1].textContent = d.factory_no;
+            tr.children[2].textContent = d.model;
+            tr.children[3].textContent = d.batch;
+            tr.children[4].textContent = d.production_date;
+            tr.children[5].textContent = formatTime(d.updated_at);
             tb.appendChild(tr);
 
             var card = document.createElement('div');
             card.className = 'card';
             card.innerHTML =
+                '<div class="r"><span>选择</span><span><input type="checkbox" class="rowSel"></span></div>' +
                 '<div class="r"><span>出厂编号</span><span></span></div>' +
                 '<div class="r"><span>产品型号</span><span></span></div>' +
                 '<div class="r"><span>生产批次</span><span></span></div>' +
                 '<div class="r"><span>生产日期</span><span></span></div>' +
                 '<div class="r"><span>操作</span><span class="act">' + actionButtons(d) + '</span></div>';
-            card.querySelectorAll('.r > span:last-child:not(.act)').forEach(function () {});
+            var ccb = card.querySelector('.rowSel');
+            ccb.dataset.no = d.factory_no;
+            ccb.checked = !!selected[d.factory_no];
             var vals = [d.factory_no, d.model, d.batch, d.production_date];
             card.querySelectorAll('.r').forEach(function (r, i) {
-                if (i < 4) r.lastElementChild.textContent = vals[i];
+                if (i >= 1 && i <= 4) r.lastElementChild.textContent = vals[i - 1];
             });
             cards.appendChild(card);
         });
+        // 复选框：同步选中状态
+        document.querySelectorAll('.rowSel').forEach(function (c) {
+            c.addEventListener('change', function () {
+                if (c.checked) selected[c.dataset.no] = true; else delete selected[c.dataset.no];
+                updateBulkBar();
+            });
+        });
+        updateBulkBar();
         // 绑定操作按钮
         document.querySelectorAll('[data-edit]').forEach(function (b) {
             b.addEventListener('click', function () { openEdit(b.dataset.edit); });
@@ -211,27 +241,106 @@
         });
     }
 
+    function selectedNos() {
+        return Object.keys(selected).filter(function (k) {
+            return devices.some(function (x) { return x.factory_no === k; });
+        });
+    }
+
+    function updateBulkBar() {
+        var nos = selectedNos();
+        $('bulkBar').classList.toggle('hidden', nos.length === 0);
+        $('selCount').textContent = '已选 ' + nos.length + ' 台';
+        $('btnBulkDel').classList.toggle('hidden', !isAdmin());
+        var all = $('selAll');
+        all.checked = devices.length > 0 && nos.length === devices.length;
+        all.indeterminate = nos.length > 0 && nos.length < devices.length;
+    }
+
     // 下载设备二维码 PNG，不在页面展示。文件名为出厂编号，内容为追溯页地址。
-    function downloadQr(no) {
-        setMsg('正在下载二维码…', 'ok');
-        fetch(DA.API_BASE + '/api/devices/' + encodeURIComponent(no) + '/qr.png')
+    function fetchQrBlob(no) {
+        return fetch(DA.API_BASE + '/api/devices/' + encodeURIComponent(no) + '/qr.png')
             .then(function (r) {
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.blob();
-            })
+            });
+    }
+
+    function saveBlob(blob, no) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = no.replace(/[\\\/:*?"<>|]/g, '_') + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    function downloadQr(no) {
+        setMsg('正在下载二维码…', 'ok');
+        fetchQrBlob(no)
             .then(function (blob) {
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement('a');
-                a.href = url;
-                a.download = no.replace(/[\\\/:*?"<>|]/g, '_') + '.png';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                saveBlob(blob, no);
                 setMsg('已下载二维码：' + no, 'ok');
             })
             .catch(function (e) { setMsg('二维码下载失败：' + e.message); });
     }
+
+    // 批量下载：逐个请求，避免浏览器对多文件下载的拦截
+    function bulkDownloadQr() {
+        var nos = selectedNos();
+        if (!nos.length) return;
+        var done = 0, failed = [];
+        setMsg('正在批量下载二维码 0/' + nos.length + '…', 'ok');
+        nos.reduce(function (p, no) {
+            return p.then(function () {
+                return fetchQrBlob(no)
+                    .then(function (blob) { saveBlob(blob, no); })
+                    .catch(function () { failed.push(no); })
+                    .then(function () {
+                        done++;
+                        setMsg('正在批量下载二维码 ' + done + '/' + nos.length + '…', 'ok');
+                        return new Promise(function (r) { setTimeout(r, 300); });
+                    });
+            });
+        }, Promise.resolve()).then(function () {
+            if (failed.length) setMsg('批量下载完成，失败 ' + failed.length + ' 台：' + failed.join('、'));
+            else setMsg('已批量下载 ' + nos.length + ' 台二维码', 'ok');
+        });
+    }
+
+    function bulkDelete() {
+        var nos = selectedNos();
+        if (!nos.length) return;
+        if (!window.confirm('确定删除选中的 ' + nos.length + ' 台设备吗？此操作不可恢复。\n' + nos.join('\n'))) return;
+        var failed = [];
+        nos.reduce(function (p, no) {
+            return p.then(function () {
+                return api('/api/devices/' + encodeURIComponent(no), { method: 'DELETE' })
+                    .then(function () { delete selected[no]; })
+                    .catch(function () { failed.push(no); });
+            });
+        }, Promise.resolve()).then(function () {
+            if (failed.length) setMsg('删除完成，失败 ' + failed.length + ' 台：' + failed.join('、'));
+            else setMsg('已删除 ' + nos.length + ' 台设备', 'ok');
+            return loadList();
+        });
+    }
+
+    $('selAll').addEventListener('change', function () {
+        var checked = this.checked;
+        devices.forEach(function (d) {
+            if (checked) selected[d.factory_no] = true; else delete selected[d.factory_no];
+        });
+        render();
+    });
+    $('btnClearSel').addEventListener('click', function () {
+        selected = {};
+        render();
+    });
+    $('btnBulkQr').addEventListener('click', bulkDownloadQr);
+    $('btnBulkDel').addEventListener('click', bulkDelete);
 
     function openEdit(no) {
         var d = devices.find(function (x) { return x.factory_no === no; });
