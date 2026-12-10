@@ -96,14 +96,7 @@
         <legend>生产过程</legend>
         <div id="process" class="row-list"></div>
         <button type="button" class="add" data-add="process">+ 添加工序</button>
-        <div class="hint">工序如「装配」「焊接」「充注」「检验」，内容每行一条。</div>
-    </fieldset>
-
-    <fieldset>
-        <legend>工序人员</legend>
-        <div id="personnel" class="row-list"></div>
-        <button type="button" class="add" data-add="personnel">+ 添加人员</button>
-        <div class="hint">每行一位：工序、姓名、角色（如班组长、操作员、检验员）。</div>
+        <div class="hint">每行一道工序：工序名称、内容（可多行）、人员。人员可填多位，用顿号「、」分隔，如「张三（班组长）、李四（操作员）」。</div>
     </fieldset>
 
     <fieldset>
@@ -175,8 +168,7 @@
 
     var ROWS = {
         materials: function (v) { return rowEl('lines', [field('name', '名称，如 压缩机'), field('content', '内容，每行一条', 'textarea')]); },
-        process: function (v) { return rowEl('lines', [field('name', '工序，如 装配'), field('content', '内容，每行一条', 'textarea')]); },
-        personnel: function (v) { return rowEl('roles', [field('process', '工序，如 装配'), field('person', '姓名'), field('role', '角色，如 班组长')]); },
+        process: function (v) { return rowEl('lines', [field('name', '工序，如 装配'), field('content', '内容，每行一条', 'textarea'), field('person', '人员，如 张三（班组长）、李四（操作员）', 'textarea')]); },
         inspections: function (v) { return rowEl('tests', [field('name', '检验项，如 制冷量'), field('value', '数值，如 14.7'), field('unit', '单位')]); }
     };
 
@@ -199,17 +191,25 @@
     }
 
     function clearRows() {
-        ['materials', 'process', 'personnel', 'inspections'].forEach(function (k) { $(k).innerHTML = ''; });
+        ['materials', 'process', 'inspections'].forEach(function (k) { $(k).innerHTML = ''; });
     }
 
     function collect() {
         var materials = readRows('materials').filter(function (r) { return r.name; }).map(function (r) {
             return { name: r.name, content: r.content.replace(/\r/g, '') };
         });
-        var process = readRows('process').filter(function (r) { return r.name; }).map(function (r) {
+        var procRows = readRows('process').filter(function (r) { return r.name; });
+        var process = procRows.map(function (r) {
             return { name: r.name, content: r.content.replace(/\r/g, '') };
         });
-        var personnel = readRows('personnel').filter(function (r) { return r.process || r.person; });
+        // 人员随工序录入：用顿号、逗号或换行分隔多人，每人转为一条 personnel 记录
+        var personnel = [];
+        procRows.forEach(function (r) {
+            (r.person || '').split(/[、，,\n]/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (p) {
+                var m = p.match(/^(.+?)[（(](.+?)[）)]$/);
+                personnel.push({ process: r.name, person: m ? m[1].trim() : p, role: m ? m[2].trim() : '' });
+            });
+        });
         var inspections = readRows('inspections').filter(function (r) { return r.name; }).map(function (r) {
             return { name: r.name, value: r.value, unit: r.unit || '', result: '合格' };
         });
@@ -276,7 +276,7 @@
         btn.addEventListener('click', function () { addRow(btn.dataset.add); });
     });
 
-    ['materials', 'process', 'personnel', 'inspections'].forEach(function (k) { addRow(k); });
+    ['materials', 'process', 'inspections'].forEach(function (k) { addRow(k); });
     updateLoginState();
 })();
 </script>
