@@ -41,6 +41,7 @@
         .qr img { width: 160px; height: 160px; border: 1px solid #e5e7eb; }
         .qr .info { flex: 1; font-size: 13px; color: #374151; word-break: break-all; }
     </style>
+<script src="auth.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -51,11 +52,8 @@
     </nav>
 
     <div class="login">
-        <div class="state" id="loginState">未登录。录入需要账号（管理员或录入员）。</div>
-        <label>账号<input id="lgUser" autocomplete="username" style="width:140px"></label>
-        <label>密码<input id="lgPass" type="password" autocomplete="current-password" style="width:140px"></label>
-        <button type="button" class="primary" id="btnLogin">登录</button>
-        <button type="button" class="ghost hidden" id="btnLogout">退出登录</button>
+        <div class="state" id="loginState">正在检查登录状态…</div>
+        <button type="button" class="ghost" id="btnLogout">退出登录</button>
     </div>
 
     <div id="msg" class="msg"></div>
@@ -116,13 +114,11 @@
 
 <script>
 (function () {
-    // 后端地址：与本页同域部署时为空字符串；本机调试时可改为 https://trace-api.olywell.com
-    var API_BASE = 'https://trace-api.olywell.com';
-    var TOKEN_KEY = null; // 令牌仅保存在内存中，刷新页面需重新登录
-
-    var token = null;
-    var role = null;
+    var DA = window.DeviceAuth;
     var $ = function (id) { return document.getElementById(id); };
+
+    // 录入必须登录：未登录则跳转到登录页，登录后回到本页
+    if (!DA.requireLogin('entry.html')) return;
 
     function setMsg(text, kind) {
         var m = $('msg');
@@ -130,56 +126,18 @@
         m.className = 'msg show ' + (kind || 'err');
     }
 
-    function api(path, opts) {
-        opts = opts || {};
-        var headers = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = 'Bearer ' + token;
-        return fetch(API_BASE + path, {
-            method: opts.method || 'GET',
-            headers: headers,
-            body: opts.body ? JSON.stringify(opts.body) : undefined
-        }).then(function (res) {
-            return res.text().then(function (t) {
-                var data = null;
-                try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
-                if (!res.ok) {
-                    var detail = (data && data.detail) ? (Array.isArray(data.detail) ? data.detail.map(function (d) { return d.msg; }).join('；') : data.detail) : ('HTTP ' + res.status);
-                    throw new Error(detail);
-                }
-                return data;
-            });
-        });
-    }
+    function api(path, opts) { return DA.api(path, opts); }
 
     function updateLoginState() {
-        var logged = !!token;
-        $('loginState').textContent = logged ? ('已登录：' + role + '（令牌仅保存在本页内存中）') : '未登录。录入需要账号（管理员或录入员）。';
-        $('btnLogin').classList.toggle('hidden', logged);
-        $('btnLogout').classList.toggle('hidden', !logged);
-        $('lgUser').classList.toggle('hidden', logged);
-        $('lgPass').classList.toggle('hidden', logged);
-        $('btnSave').disabled = !logged || role === 'viewer';
+        var r = DA.role();
+        $('loginState').textContent = '已登录：' + (r || '未知角色') + '（令牌仅在本标签页内有效）';
+        // 只读角色不能录入；权限以后端为准，这里只做界面提示
+        $('btnSave').disabled = r === 'viewer';
     }
 
-    $('btnLogin').addEventListener('click', function () {
-        var u = $('lgUser').value.trim();
-        var p = $('lgPass').value;
-        if (!u || !p) { setMsg('请输入账号和密码'); return; }
-        api('/api/auth/login', { method: 'POST', body: { username: u, password: p } })
-            .then(function (d) {
-                token = d.access_token;
-                $('lgPass').value = '';
-                // 角色从令牌载荷读取，仅用于前端提示，权限以后端校验为准
-                try { role = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch (e) { role = '已登录'; }
-                updateLoginState();
-                setMsg('登录成功', 'ok');
-            })
-            .catch(function (e) { setMsg('登录失败：' + e.message); });
-    });
-
     $('btnLogout').addEventListener('click', function () {
-        token = null; role = null; updateLoginState();
-        setMsg('已退出登录', 'ok');
+        DA.logout();
+        location.replace('admin-login.html?next=entry.html');
     });
 
     function rowEl(cls, children) {

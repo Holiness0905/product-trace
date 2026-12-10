@@ -44,6 +44,7 @@
             .card .r span:first-child { color: #6b7280; }
         }
     </style>
+<script src="auth.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -63,11 +64,9 @@
         <div class="muted" style="margin-top:8px">列表无需登录即可查看。修改和删除需要管理员账号登录。</div>
     </div>
 
-    <div id="login" class="panel toolbar">
+    <div class="panel toolbar">
         <div class="muted" id="loginState" style="flex:1">未登录</div>
-        <label>账号<input id="lgUser" autocomplete="username" style="width:140px"></label>
-        <label>密码<input id="lgPass" type="password" autocomplete="current-password" style="width:140px"></label>
-        <button type="button" class="primary" id="btnLogin">登录</button>
+        <a id="linkLogin" href="admin-login.html?next=list.html" class="primary-link">管理员登录</a>
         <button type="button" id="btnLogout" class="hidden">退出登录</button>
     </div>
 
@@ -113,12 +112,10 @@
 
 <script>
 (function () {
-    var API_BASE = 'https://trace-api.olywell.com';
-    var token = null;
-    var role = null;
     var devices = [];
     var editing = null;
     var $ = function (id) { return document.getElementById(id); };
+    var DA = window.DeviceAuth;
 
     function setMsg(text, kind) {
         var m = $('msg');
@@ -126,43 +123,17 @@
         m.className = 'msg show ' + (kind || 'err');
     }
 
-    function api(path, opts) {
-        opts = opts || {};
-        var headers = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = 'Bearer ' + token;
-        return fetch(API_BASE + path, {
-            method: opts.method || 'GET',
-            headers: headers,
-            body: opts.body ? JSON.stringify(opts.body) : undefined
-        }).then(function (res) {
-            return res.text().then(function (t) {
-                var data = null;
-                try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
-                if (!res.ok) {
-                    var detail = (data && data.detail) ? (Array.isArray(data.detail) ? data.detail.map(function (d) { return d.msg; }).join('；') : data.detail) : ('HTTP ' + res.status);
-                    throw new Error(detail);
-                }
-                return data;
-            });
-        });
-    }
+    function api(path, opts) { return DA.api(path, opts); }
 
-    function isAdmin() { return role === 'admin'; }
+    function isAdmin() { return DA.role() === 'admin'; }
 
     function updateLoginUI() {
-        var logged = !!token;
-        $('loginState').textContent = logged ? ('已登录：' + role) : '未登录。修改和删除需要管理员账号。';
-        $('btnLogin').classList.toggle('hidden', logged);
+        var logged = !!DA.token();
+        var r = DA.role();
+        $('loginState').textContent = logged ? ('已登录：' + r) : '未登录。修改和删除需要管理员账号。';
+        $('linkLogin').classList.toggle('hidden', logged);
         $('btnLogout').classList.toggle('hidden', !logged);
-        $('lgUser').classList.toggle('hidden', logged);
-        $('lgPass').classList.toggle('hidden', logged);
         render();
-    }
-
-    function parseRole(jwt) {
-        try {
-            return JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role;
-        } catch (e) { return null; }
     }
 
     function formatTime(s) {
@@ -184,7 +155,7 @@
             .catch(function (e) {
                 devices = [];
                 render();
-                setMsg('列表加载失败：' + e.message + (token ? '' : '（请先登录）'));
+                setMsg('列表加载失败：' + e.message + (DA.token() ? '' : '（请先登录）'));
             });
     }
 
@@ -330,24 +301,8 @@
             .catch(function (e) { setMsg('删除失败：' + e.message); });
     }
 
-    $('btnLogin').addEventListener('click', function () {
-        var u = $('lgUser').value.trim();
-        var p = $('lgPass').value;
-        if (!u || !p) { setMsg('请输入账号和密码'); return; }
-        api('/api/auth/login', { method: 'POST', body: { username: u, password: p } })
-            .then(function (d) {
-                token = d.access_token;
-                role = parseRole(token);
-                $('lgPass').value = '';
-                updateLoginUI();
-                setMsg('登录成功', 'ok');
-                return loadList();
-            })
-            .catch(function (e) { setMsg('登录失败：' + e.message); });
-    });
-
     $('btnLogout').addEventListener('click', function () {
-        token = null; role = null;
+        DA.logout();
         updateLoginUI();
         setMsg('已退出登录', 'ok');
     });

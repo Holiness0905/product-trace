@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #f5f7fa; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; color: #1f2937; }
+        .box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; }
+        h1 { font-size: 18px; margin: 0 0 16px; text-align: center; }
+        label { display: flex; flex-direction: column; font-size: 13px; color: #374151; gap: 4px; margin-bottom: 12px; }
+        input { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; }
+        button { width: 100%; font: inherit; font-size: 15px; padding: 10px; border: 0; border-radius: 6px; background: #0052A5; color: #fff; cursor: pointer; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        .msg { font-size: 13px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; display: none; }
+        .msg.show { display: block; }
+        .links { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
+        .links a { color: #0052A5; text-decoration: none; }
+        .note { font-size: 12px; color: #6b7280; margin-top: 12px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h1>管理员登录</h1>
+    <div id="msg" class="msg"></div>
+    <form id="loginForm" autocomplete="on">
+        <label>账号<input id="user" name="username" autocomplete="username" required></label>
+        <label>密码<input id="pass" name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" id="btnSubmit">登录</button>
+    </form>
+    <div class="links">
+        <a href="list.html">返回设备列表</a>
+        <a href="entry.html">去录入设备</a>
+    </div>
+    <div class="note">登录后可修改、删除设备并录入新设备。令牌仅在本标签页内有效，关闭标签页即失效。</div>
+</div>
+
+<script>
+(function () {
+    var API_BASE = 'https://trace-api.olywell.com';
+    // 与 auth.js 约定的存储键。令牌只保存在 sessionStorage，关闭标签页后即清除。
+    var KEY = 'device_mgmt_session';
+    var $ = function (id) { return document.getElementById(id); };
+
+    function showMsg(text) { $('msg').textContent = text; $('msg').classList.add('show'); }
+    function hideMsg() { $('msg').classList.remove('show'); }
+
+    // 读取来源页面：登录成功后返回原页面，默认返回列表页
+    function returnTarget() {
+        var p = new URLSearchParams(location.search).get('next');
+        var ok = ['list.html', 'entry.html'];
+        return ok.indexOf(p) >= 0 ? p : 'list.html';
+    }
+
+    $('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideMsg();
+        var u = $('user').value.trim();
+        var p = $('pass').value;
+        if (!u || !p) { showMsg('请输入账号和密码'); return; }
+        $('btnSubmit').disabled = true;
+        fetch(API_BASE + '/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: u, password: p })
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (d) {
+                if (!res.ok) throw new Error(d.detail || ('HTTP ' + res.status));
+                return d;
+            });
+        }).then(function (d) {
+            sessionStorage.setItem(KEY, JSON.stringify({ token: d.access_token, savedAt: Date.now() }));
+            location.replace(returnTarget());
+        }).catch(function (err) {
+            showMsg('登录失败：' + err.message);
+            $('btnSubmit').disabled = false;
+            $('pass').value = '';
+        });
+    });
+})();
+</script>
+</body>
+</html>
