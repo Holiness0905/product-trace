@@ -79,10 +79,18 @@
         <legend>产品基本信息</legend>
         <div class="grid">
             <label>产品型号 *<input id="model" placeholder="如 E15"></label>
-            <label>出厂编号 *<input id="factoryNo" placeholder="如 OLY-2026050078"></label>
+            <label>出厂编号 *<input id="factoryNo" placeholder="如 OLY-2026050078" pattern="OLY-\d{10}" title="格式：OLY- 开头加 10 位数字"></label>
             <label>生产批次 *<input id="batch" placeholder="如 2026-05-001"></label>
-            <label>生产日期 *<input id="date" placeholder="如 2026年5月7日"></label>
+            <label>生产日期 *<input id="date" type="date"></label>
             <label>保修期限<input id="warranty" value="整机保修2年"></label>
+            <label>设备状态
+                <select id="status" style="height:40px;border-radius:18px;padding:0 12px">
+                    <option value="in_stock">在库</option>
+                    <option value="shipped">已出库</option>
+                    <option value="returned">已退库</option>
+                </select>
+            </label>
+            <label>出库日期（可选）<input id="shippedDate" type="date"></label>
         </div>
     </fieldset>
 
@@ -107,9 +115,23 @@
         <div class="hint">结果默认「合格」。单位可留空，数值会附加单位（如 kW）。</div>
     </fieldset>
 
+    <fieldset>
+        <legend>复制已有设备内容</legend>
+        <div class="grid">
+            <label>选择已有设备
+                <select id="copySource" style="height:40px;border-radius:18px;padding:0 12px"><option value="">请选择出厂编号</option></select>
+            </label>
+            <label>&nbsp;
+                <button type="button" class="ghost" id="btnCopy">复制到本表单</button>
+            </label>
+        </div>
+        <div class="hint">复制原材料、生产过程（含人员）、出厂检验项。出厂编号、生产日期、状态、出库日期不复制，需重新填写。</div>
+    </fieldset>
+
     <div class="actions">
         <button type="button" class="primary" id="btnSave">保存设备</button>
-        <button type="button" class="ghost" id="btnClear">清空表单</button>
+        <button type="button" class="primary hidden" id="btnNext">继续新增下一台</button>
+        <button type="button" class="ghost" id="btnClear">清空全部内容</button>
     </div>
 
     <div id="qrArea" class="qr hidden">
@@ -218,13 +240,21 @@
             factory_no: $('factoryNo').value.trim(),
             model: $('model').value.trim(),
             batch: $('batch').value.trim(),
-            production_date: $('date').value.trim(),
+            production_date: toCnDate($('date').value),
             warranty: $('warranty').value.trim() || '整机保修2年',
+            status: $('status').value,
+            shipped_date: $('shippedDate').value ? toCnDate($('shippedDate').value) : null,
             materials: materials,
             process: process,
             personnel: personnel,
             inspections: inspections
         };
+    }
+
+    // 日期选择器输出 YYYY-MM-DD，转换为后端与追溯页使用的「2026年5月7日」格式
+    function toCnDate(v) {
+        var m = (v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        return m ? (m[1] + '年' + parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日') : '';
     }
 
     function validate(d) {
@@ -233,7 +263,10 @@
         if (!d.factory_no) miss.push('出厂编号');
         if (!d.batch) miss.push('生产批次');
         if (!d.production_date) miss.push('生产日期');
-        return miss.length ? ('请填写：' + miss.join('、')) : '';
+        if (miss.length) return '请填写：' + miss.join('、');
+        // 出厂编号格式与后端约定一致：OLY- 开头加 10 位数字
+        if (!/^OLY-\d{10}$/.test(d.factory_no)) return '出厂编号格式应为 OLY- 加 10 位数字，如 OLY-2026050078';
+        return '';
     }
 
     function showQr(factoryNo) {
@@ -262,15 +295,67 @@
             .then(function () {
                 setMsg('保存成功：' + d.factory_no, 'ok');
                 showQr(d.factory_no);
+                // 保存后显示「继续新增」，用户可选择保留或清空当前内容
+                $('btnNext').classList.remove('hidden');
             })
             .catch(function (e) { setMsg('保存失败：' + e.message); });
     });
 
-    $('btnClear').addEventListener('click', function () {
-        ['model', 'factoryNo', 'batch', 'date'].forEach(function (k) { $(k).value = ''; });
-        $('warranty').value = '整机保修2年';
+    // 继续新增：清空设备相关字段，保留保修期限与状态选择，便于连续录入同批次设备
+    // 复制已有设备：填充下拉框，并把材料、工序（含人员）、检验项回填到当前表单
+    function loadCopySources() {
+        if (!DA.token()) return;
+        api('/api/devices').then(function (list) {
+            var sel = $('copySource');
+            sel.innerHTML = '<option value="">请选择出厂编号</option>';
+            (list || []).forEach(function (d) {
+                var o = document.createElement('option');
+                o.value = d.factory_no;
+                o.textContent = d.factory_no + '（' + d.model + '，' + d.batch + '）';
+                sel.appendChild(o);
+            });
+        }).catch(function () { /* 列表加载失败不影响录入 */ });
+    }
+
+    $('btnCopy').addEventListener('click', function () {
+        var no = $('copySource').value;
+        if (!no) { setMsg('请先选择要复制的设备'); return; }
+        api('/api/devices/' + encodeURIComponent(no)).then(function (d) {
+            clearRows();
+            (d.materials || []).forEach(function (m) { addRow('materials', { name: m.name, content: m.content }); });
+            // 工序与人员合并为一行：同一工序下的人员用顿号连接
+            (d.process || []).forEach(function (p) {
+                var people = (d.personnel || []).filter(function (x) { return x.process === p.name; })
+                    .map(function (x) { return x.role ? (x.person + '（' + x.role + '）') : x.person; });
+                addRow('process', { name: p.name, content: p.content, person: people.join('、') });
+            });
+            (d.inspections || []).forEach(function (t) { addRow('inspections', { name: t.name, value: t.value, unit: t.unit }); });
+            setMsg('已复制设备 ' + no + ' 的材料、工序、人员与检验项，请填写新设备的编号与日期', 'ok');
+        }).catch(function (e) { setMsg('复制失败：' + e.message); });
+    });
+
+    loadCopySources();
+
+    // 继续新增：清空设备相关字段，保留保修期限与状态选择，便于连续录入同批次设备
+    $('btnNext').addEventListener('click', function () {
+        ['model', 'factoryNo', 'batch', 'date', 'shippedDate'].forEach(function (k) { $(k).value = ''; });
+        $('status').value = 'in_stock';
         clearRows();
+        ['materials', 'process', 'inspections'].forEach(function (k) { addRow(k); });
         $('qrArea').classList.add('hidden');
+        $('btnNext').classList.add('hidden');
+        setMsg('已清空，可继续新增设备', 'ok');
+    });
+
+    $('btnClear').addEventListener('click', function () {
+        if (!window.confirm('确定清空全部已填写的内容吗？此操作不可撤销。')) return;
+        ['model', 'factoryNo', 'batch', 'date', 'shippedDate'].forEach(function (k) { $(k).value = ''; });
+        $('warranty').value = '整机保修2年';
+        $('status').value = 'in_stock';
+        clearRows();
+        ['materials', 'process', 'inspections'].forEach(function (k) { addRow(k); });
+        $('qrArea').classList.add('hidden');
+        $('btnNext').classList.add('hidden');
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function (btn) {

@@ -73,8 +73,29 @@
     <div class="panel">
         <div class="toolbar">
             <label>关键字（出厂编号或型号）<input id="kw" placeholder="如 OLY 或 E15" style="width:220px"></label>
+            <label>型号<input id="fModel" placeholder="如 E15" style="width:120px"></label>
+            <label>批次<input id="fBatch" placeholder="如 2026-05" style="width:120px"></label>
+            <label>状态
+                <select id="fStatus" style="height:40px;border-radius:18px;padding:0 12px">
+                    <option value="">全部</option>
+                    <option value="in_stock">在库</option>
+                    <option value="shipped">已出库</option>
+                    <option value="returned">已退库</option>
+                </select>
+            </label>
+            <label>生产日期（起）<input id="fFrom" type="date" style="width:150px"></label>
+            <label>生产日期（止）<input id="fTo" type="date" style="width:150px"></label>
+            <label>排序
+                <select id="fSort" style="height:40px;border-radius:18px;padding:0 12px">
+                    <option value="id_desc">最新录入在前</option>
+                    <option value="id_asc">最早录入在前</option>
+                    <option value="date_desc">生产日期（新到旧）</option>
+                    <option value="date_asc">生产日期（旧到新）</option>
+                    <option value="updated_desc">最近更新在前</option>
+                </select>
+            </label>
             <button type="button" class="primary" id="btnSearch">查询</button>
-            <button type="button" id="btnReload">刷新</button>
+            <button type="button" id="btnReset">清空筛选</button>
             <span class="muted" id="count"></span>
         </div>
         <div class="muted" style="margin-top:8px">列表无需登录即可查看。修改和删除需要管理员账号登录。</div>
@@ -96,7 +117,7 @@
     </div>
 
     <table class="tbl">
-        <thead><tr><th style="width:36px"><input type="checkbox" id="selAll" aria-label="全选"></th><th>出厂编号</th><th>产品型号</th><th>生产批次</th><th>生产日期</th><th>更新时间</th><th>操作</th></tr></thead>
+        <thead><tr><th style="width:36px"><input type="checkbox" id="selAll" aria-label="全选"></th><th>出厂编号</th><th>产品型号</th><th>生产批次</th><th>生产日期</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
         <tbody id="rows"></tbody>
     </table>
     <div class="cards" id="cards"></div>
@@ -123,6 +144,7 @@
 <script>
 (function () {
     var devices = [];
+    var STATUS_TEXT = { in_stock: '在库', shipped: '已出库', returned: '已退库' };
     var editing = null;
     var selected = {};
     var $ = function (id) { return document.getElementById(id); };
@@ -136,12 +158,12 @@
 
     function api(path, opts) { return DA.api(path, opts); }
 
-    function isAdmin() { return DA.role() === 'admin'; }
+    function canEdit() { var r = DA.role(); return r === 'admin' || r === 'editor'; }
 
     function updateLoginUI() {
         var logged = !!DA.token();
         var r = DA.role();
-        $('loginState').textContent = logged ? ('已登录：' + r) : '未登录。修改和删除需要管理员账号。';
+        $('loginState').textContent = logged ? ('已登录：' + r) : '未登录。修改和删除需要管理员或录入员账号。';
         $('linkLogin').classList.toggle('hidden', logged);
         $('btnLogout').classList.toggle('hidden', !logged);
         render();
@@ -153,9 +175,24 @@
         return isNaN(d) ? s : d.toLocaleString('zh-CN', { hour12: false });
     }
 
+    // 把筛选条件拼成查询串；空值不发送
+    function buildQuery() {
+        var params = [];
+        function add(k, v) { if (v) params.push(k + '=' + encodeURIComponent(v)); }
+        add('keyword', $('kw').value.trim());
+        add('model', $('fModel').value.trim());
+        add('batch', $('fBatch').value.trim());
+        add('status', $('fStatus').value);
+        // 日期输入为 YYYY-MM-DD，与后端解析格式一致
+        add('date_from', $('fFrom').value);
+        add('date_to', $('fTo').value);
+        add('sort', $('fSort').value);
+        return params.length ? '?' + params.join('&') : '';
+    }
+
     function loadList() {
         var kw = $('kw').value.trim();
-        var path = '/api/devices' + (kw ? '?keyword=' + encodeURIComponent(kw) : '');
+        var path = '/api/devices' + buildQuery();
         // 列表接口需要登录；未登录时提示登录后查看
         return api(path)
             .then(function (d) {
@@ -178,7 +215,7 @@
 
     function actionButtons(d) {
         var html = '';
-        if (isAdmin()) {
+        if (canEdit()) {
             html += '<button type="button" data-edit="' + d.factory_no + '">修改</button> ';
             html += '<button type="button" class="danger" data-del="' + d.factory_no + '">删除</button> ';
         }
@@ -194,7 +231,7 @@
         devices.forEach(function (d) {
             var tr = document.createElement('tr');
             tr.innerHTML =
-                '<td><input type="checkbox" class="rowSel"></td><td></td><td></td><td></td><td></td><td></td><td class="act">' + actionButtons(d) + '</td>';
+                '<td><input type="checkbox" class="rowSel"></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="act">' + actionButtons(d) + '</td>';
             var cb = tr.children[0].firstChild;
             cb.dataset.no = d.factory_no;
             cb.checked = !!selected[d.factory_no];
@@ -209,7 +246,8 @@
             tr.children[2].textContent = d.model;
             tr.children[3].textContent = d.batch;
             tr.children[4].textContent = d.production_date;
-            tr.children[5].textContent = formatTime(d.updated_at);
+            tr.children[5].textContent = STATUS_TEXT[d.status] || '在库';
+            tr.children[6].textContent = formatTime(d.updated_at);
             tb.appendChild(tr);
 
             var card = document.createElement('div');
@@ -224,8 +262,9 @@
             var ccb = card.querySelector('.rowSel');
             ccb.dataset.no = d.factory_no;
             ccb.checked = !!selected[d.factory_no];
+            var cardVals = [d.factory_no, d.model, d.batch, d.production_date, STATUS_TEXT[d.status] || '在库'];
             card.querySelectorAll('.r').forEach(function (r, i) {
-                if (i >= 2 && i <= 4) r.lastElementChild.textContent = vals[i - 1];
+                if (i >= 2 && i <= 5) r.lastElementChild.textContent = cardVals[i - 1];
             });
             cards.appendChild(card);
         });
@@ -259,7 +298,7 @@
         var nos = selectedNos();
         $('bulkBar').classList.toggle('hidden', nos.length === 0);
         $('selCount').textContent = '已选 ' + nos.length + ' 台';
-        $('btnBulkDel').classList.toggle('hidden', !isAdmin());
+        $('btnBulkDel').classList.toggle('hidden', !canEdit());
         var all = $('selAll');
         all.checked = devices.length > 0 && nos.length === devices.length;
         all.indeterminate = nos.length > 0 && nos.length < devices.length;
@@ -400,7 +439,14 @@
     });
 
     $('btnSearch').addEventListener('click', loadList);
-    $('btnReload').addEventListener('click', loadList);
+    $('btnReset').addEventListener('click', function () {
+        ['kw', 'fModel', 'fBatch', 'fFrom', 'fTo'].forEach(function (id) { $(id).value = ''; });
+        $('fStatus').value = '';
+        $('fSort').value = 'id_desc';
+        loadList();
+    });
+    $('fSort').addEventListener('change', loadList);
+    $('fStatus').addEventListener('change', loadList);
     $('kw').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadList(); });
 
     updateLoginUI();
