@@ -6,18 +6,26 @@
     <title>管理员登录</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #f5f7fa; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; color: #1f2937; }
-        .box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; }
-        h1 { font-size: 18px; margin: 0 0 16px; text-align: center; }
-        label { display: flex; flex-direction: column; font-size: 13px; color: #374151; gap: 4px; margin-bottom: 12px; }
-        input { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; }
-        button { width: 100%; font: inherit; font-size: 15px; padding: 10px; border: 0; border-radius: 6px; background: #0052A5; color: #fff; cursor: pointer; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; background: #f5f5f5; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; color: #0a0a0a; -webkit-font-smoothing: antialiased; }
+        .box { background: #fff; border: 1px solid #e5e5e5; border-radius: 24px; padding: 32px 28px; width: 100%; max-width: 380px; box-shadow: 0 0 0 1px rgba(23,23,23,0.05), 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px -1px rgba(0,0,0,0.08); }
+        h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.33; margin: 0 0 20px; text-align: center; }
+        label { display: flex; flex-direction: column; font-size: 13px; font-weight: 500; color: #171717; gap: 6px; margin-bottom: 14px; }
+        input { font: inherit; font-size: 14px; font-weight: 400; color: #0a0a0a; padding: 9px 12px; height: 40px; background: #f5f5f5; border: 1px solid transparent; border-radius: 18px; outline: none; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+        input::placeholder { color: #737373; }
+        input:focus { background: #fff; border-color: #0052A5; box-shadow: 0 0 0 3px rgba(0,82,165,0.12); }
+        button { width: 100%; font: inherit; font-size: 14px; font-weight: 500; height: 40px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: 18px; background: #0052A5; color: #fafafa; cursor: pointer; transition: background-color .15s, transform .05s; }
+        button:hover { background: #00437f; }
+        button:active { transform: translateY(1px); }
+        button:focus-visible { outline: 2px solid #0052A5; outline-offset: 2px; }
         button:disabled { opacity: .5; cursor: not-allowed; }
-        .msg { font-size: 13px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; display: none; }
+        .msg { font-size: 13px; color: #e7000b; background: #fff5f5; border: 1px solid #ffd1d3; border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; display: none; }
         .msg.show { display: block; }
-        .links { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
-        .links a { color: #0052A5; text-decoration: none; }
-        .note { font-size: 12px; color: #6b7280; margin-top: 12px; text-align: center; }
+        .note { font-size: 12px; line-height: 1.5; color: #737373; margin-top: 16px; text-align: center; }
+        @media (max-width: 420px) {
+            body { padding: 12px; align-items: flex-start; padding-top: 10vh; }
+            .box { padding: 24px 20px; border-radius: 24px; }
+            h1 { font-size: 20px; }
+        }
     </style>
 </head>
 <body>
@@ -29,11 +37,7 @@
         <label>密码<input id="pass" name="password" type="password" autocomplete="current-password" required></label>
         <button type="submit" id="btnSubmit">登录</button>
     </form>
-    <div class="links">
-        <a href="list.html">返回设备列表</a>
-        <a href="entry.html">去录入设备</a>
-    </div>
-    <div class="note">登录后可修改、删除设备并录入新设备。令牌仅在本标签页内有效，关闭标签页即失效。</div>
+    <div class="note">登录后可录入、修改和删除设备。关闭标签页后需重新登录。</div>
 </div>
 
 <script>

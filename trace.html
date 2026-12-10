@@ -7,86 +7,92 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-            background: linear-gradient(180deg, #0052A5 0%, #003d7a 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+            background: #f5f5f5;
             min-height: 100vh;
+            color: #0a0a0a;
+            -webkit-font-smoothing: antialiased;
         }
-        .page { max-width: 100%; margin: 0 auto; background: #f5f5f5; min-height: 100vh; }
+        .page { max-width: 640px; margin: 0 auto; background: #f5f5f5; min-height: 100vh; padding-bottom: 24px; }
         .header {
-            background: linear-gradient(135deg, #0052A5 0%, #003d7a 100%);
-            color: white;
-            padding: 32px 20px 24px;
+            background: #0052A5;
+            color: #fafafa;
+            padding: 40px 24px 40px;
             text-align: center;
         }
-        .logo { font-size: 48px; margin-bottom: 12px; }
-        .header h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+        .logo { font-size: 40px; margin-bottom: 10px; }
+        .header h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25; margin-bottom: 6px; }
         .header .tag {
             display: inline-block;
-            background: rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.16);
             padding: 4px 12px;
-            border-radius: 20px;
+            border-radius: 18px;
             font-size: 12px;
             margin-top: 8px;
         }
         .product-card {
-            background: white;
-            margin: -20px 16px 12px;
-            border-radius: 16px;
-            padding: 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            background: #fff;
+            margin: -24px 16px 12px;
+            border: 1px solid #e5e5e5;
+            border-radius: 24px;
+            padding: 8px 20px;
+            box-shadow: 0 0 0 1px rgba(23,23,23,0.04), 0 4px 12px rgba(0,0,0,0.06);
             position: relative;
             z-index: 10;
         }
         .product-row {
             display: flex;
             justify-content: space-between;
-            padding: 10px 0;
+            gap: 12px;
+            padding: 12px 0;
             border-bottom: 1px solid #f0f0f0;
             font-size: 14px;
         }
         .product-row:last-child { border-bottom: none; }
-        .product-row .label { color: #999; }
-        .product-row .value { color: #333; font-weight: 600; }
+        .product-row .label { color: #737373; flex-shrink: 0; }
+        .product-row .value { color: #0a0a0a; font-weight: 600; text-align: right; }
         .section {
-            background: white;
+            background: #fff;
             margin: 12px 16px;
-            border-radius: 16px;
+            border: 1px solid #e5e5e5;
+            border-radius: 24px;
             overflow: hidden;
         }
         .section-title {
-            padding: 16px;
-            font-size: 16px;
+            padding: 16px 20px;
+            font-size: 15px;
             font-weight: 600;
-            color: #333;
+            letter-spacing: -0.01em;
+            color: #0a0a0a;
             border-bottom: 1px solid #f0f0f0;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
         }
         .section-title .icon {
             width: 28px;
             height: 28px;
             background: #0052A5;
-            border-radius: 8px;
+            border-radius: 18px;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
-            font-size: 14px;
+            color: #fafafa;
+            font-size: 13px;
         }
-        .info-list { padding: 8px 16px; }
+        .info-list { padding: 4px 20px; }
         .info-item {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
             padding: 12px 0;
-            border-bottom: 1px solid #f8f8f8;
+            border-bottom: 1px solid #f0f0f0;
             font-size: 13px;
         }
         .info-item:last-child { border-bottom: none; }
-        .info-item .key { color: #666; flex-shrink: 0; width: 90px; }
-        .info-item .val { color: #333; text-align: right; flex: 1; line-height: 1.5; }
-        .test-list { padding: 8px 16px; }
+        .info-item .key { color: #737373; flex-shrink: 0; width: 90px; }
+        .info-item .val { color: #0a0a0a; text-align: right; flex: 1; line-height: 1.5; }
+        .test-list { padding: 4px 20px; }
         .test-item {
             display: flex;
             justify-content: space-between;
@@ -96,46 +102,47 @@
             font-size: 13px;
         }
         .test-item:last-child { border-bottom: none; }
-        .test-name { color: #333; }
-        .test-result { display: flex; align-items: center; gap: 6px; }
-        .test-value { color: #059669; font-weight: 600; }
+        .test-name { color: #0a0a0a; }
+        .test-result { display: flex; align-items: center; gap: 8px; }
+        .test-value { color: #0a0a0a; font-weight: 600; }
         .pass-badge {
-            background: #10b981;
-            color: white;
-            padding: 2px 8px;
-            border-radius: 10px;
+            background: #0a0a0a;
+            color: #fafafa;
+            padding: 2px 10px;
+            border-radius: 18px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 500;
         }
         .quality-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 1px;
-            background: #f0f0f0;
+            background: #e5e5e5;
         }
-        .quality-item { background: white; padding: 16px; text-align: center; }
-        .quality-item .cert { font-size: 12px; color: #666; margin-bottom: 4px; }
+        .quality-item { background: #fff; padding: 18px 12px; text-align: center; }
+        .quality-item .cert { font-size: 12px; color: #737373; margin-bottom: 4px; }
         .quality-item .code { font-size: 14px; color: #0052A5; font-weight: 600; }
         .footer {
-            background: #1f2937;
-            color: white;
-            padding: 20px 16px;
+            background: #0a0a0a;
+            color: #fafafa;
+            padding: 24px 20px;
             text-align: center;
             margin-top: 12px;
         }
         .footer .company { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
-        .footer .info { font-size: 11px; opacity: 0.7; line-height: 1.8; }
+        .footer .info { font-size: 11px; color: #a3a3a3; line-height: 1.8; }
         .notice {
-            background: #fef3c7;
+            background: #fafafa;
+            border: 1px solid #e5e5e5;
             margin: 12px 16px;
             padding: 12px 16px;
-            border-radius: 12px;
+            border-radius: 18px;
             font-size: 12px;
-            color: #92400e;
+            line-height: 1.6;
+            color: #525252;
             text-align: center;
-            border-left: 4px solid #f59e0b;
         }
-        .msg { color: #b91c1c; text-align: center; padding: 60px 16px; font-size: 15px; background: #fff; }
+        .msg { color: #525252; text-align: center; padding: 60px 16px; font-size: 15px; background: #fff; }
     </style>
 </head>
 <body>
