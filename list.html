@@ -80,6 +80,19 @@
     <div class="cards" id="cards"></div>
 </div>
 
+<!-- 二维码弹窗：所有已加载用户可查看和下载 -->
+<div id="qrModal" class="modal hidden">
+    <div class="box" style="text-align:center">
+        <h2 id="qrTitle">追溯二维码</h2>
+        <img id="qrImg" alt="追溯二维码" style="width:240px;height:240px;border:1px solid #e5e7eb;border-radius:6px">
+        <div class="muted" id="qrUrl" style="margin-top:8px;word-break:break-all"></div>
+        <div class="btns" style="justify-content:center">
+            <button type="button" id="qrClose">关闭</button>
+            <button type="button" class="primary" id="qrDownload">下载二维码 PNG</button>
+        </div>
+    </div>
+</div>
+
 <!-- 编辑弹窗：仅管理员可用 -->
 <div id="modal" class="modal hidden">
     <div class="box">
@@ -181,7 +194,7 @@
             html += '<button type="button" data-edit="' + d.factory_no + '">修改</button> ';
             html += '<button type="button" class="danger" data-del="' + d.factory_no + '">删除</button> ';
         }
-        html += '<button type="button" data-qr="' + d.factory_no + '">下载二维码</button>';
+        html += '<button type="button" data-qr="' + d.factory_no + '">查看二维码</button>';
         return html;
     }
 
@@ -224,32 +237,55 @@
             b.addEventListener('click', function () { doDelete(b.dataset.del); });
         });
         document.querySelectorAll('[data-qr]').forEach(function (b) {
-            b.addEventListener('click', function () { downloadQr(b.dataset.qr); });
+            b.addEventListener('click', function () { openQr(b.dataset.qr); });
         });
     }
 
-    // 下载二维码 PNG。二维码内容为追溯页地址，扫码可看到该设备信息。
-    // 使用 fetch+Blob 触发下载，文件名为出厂编号，避免跨域时 a[download] 失效。
-    function downloadQr(no) {
-        var url = API_BASE + '/api/devices/' + encodeURIComponent(no) + '/qr.png';
-        setMsg('正在生成二维码…', 'ok');
-        fetch(url)
+    // 二维码弹窗：打开即自动加载对应设备的 PNG，内容为追溯页地址
+    var qrBlobUrl = null;
+    var qrNo = null;
+
+    function closeQr() {
+        $('qrModal').classList.add('hidden');
+        if (qrBlobUrl) { URL.revokeObjectURL(qrBlobUrl); qrBlobUrl = null; }
+        $('qrImg').removeAttribute('src');
+        qrNo = null;
+    }
+
+    function openQr(no) {
+        qrNo = no;
+        $('qrTitle').textContent = '二维码：' + no;
+        $('qrUrl').textContent = '';
+        $('qrImg').removeAttribute('src');
+        $('qrModal').classList.remove('hidden');
+        fetch(API_BASE + '/api/devices/' + encodeURIComponent(no) + '/qr.png')
             .then(function (r) {
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.blob();
             })
             .then(function (blob) {
-                var a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = no.replace(/[\\\/:*?"<>|]/g, '_') + '.png';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-                setMsg('已下载二维码：' + no, 'ok');
+                if (qrNo !== no) return; // 用户已切换或关闭
+                if (qrBlobUrl) URL.revokeObjectURL(qrBlobUrl);
+                qrBlobUrl = URL.createObjectURL(blob);
+                $('qrImg').src = qrBlobUrl;
+                $('qrUrl').textContent = '扫码地址：https://Holiness0905.github.io/product-trace/trace.html?id=' + no;
             })
-            .catch(function (e) { setMsg('二维码下载失败：' + e.message); });
+            .catch(function (e) { setMsg('二维码加载失败：' + e.message); closeQr(); });
     }
+
+    function downloadQr() {
+        if (!qrBlobUrl || !qrNo) return;
+        var a = document.createElement('a');
+        a.href = qrBlobUrl;
+        a.download = qrNo.replace(/[\\\/:*?"<>|]/g, '_') + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setMsg('已下载二维码：' + qrNo, 'ok');
+    }
+
+    $('qrClose').addEventListener('click', closeQr);
+    $('qrDownload').addEventListener('click', downloadQr);
 
     function openEdit(no) {
         var d = devices.find(function (x) { return x.factory_no === no; });
