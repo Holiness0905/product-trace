@@ -19,6 +19,8 @@
         label { display: flex; flex-direction: column; font-size: 13px; font-weight: 500; color: #171717; gap: 6px; }
         input, textarea, select { font: inherit; font-size: 14px; color: #0a0a0a; padding: 0 12px; height: 40px; background: #f5f5f5; border: 1px solid transparent; border-radius: 18px; outline: none; transition: border-color .15s, background-color .15s, box-shadow .15s; }
         input::placeholder, textarea::placeholder { color: #737373; }
+        a.no-link { color: #0052A5; text-decoration: none; font-weight: 500; }
+        a.no-link:hover { text-decoration: underline; }
         input[type="checkbox"] { width: 16px; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: #fff; accent-color: #0052A5; cursor: pointer; }
         .card .r input[type="checkbox"] { margin-left: auto; }
         input:focus, textarea:focus, select:focus { background: #fff; border-color: #0052A5; box-shadow: 0 0 0 3px rgba(0,82,165,0.12); }
@@ -196,7 +198,14 @@
             var cb = tr.children[0].firstChild;
             cb.dataset.no = d.factory_no;
             cb.checked = !!selected[d.factory_no];
-            tr.children[1].textContent = d.factory_no;
+            var noLink = document.createElement('a');
+            noLink.href = 'trace.html?id=' + encodeURIComponent(d.factory_no);
+            noLink.target = '_blank';
+            noLink.rel = 'noopener';
+            noLink.textContent = d.factory_no;
+            noLink.className = 'no-link';
+            tr.children[1].textContent = '';
+            tr.children[1].appendChild(noLink);
             tr.children[2].textContent = d.model;
             tr.children[3].textContent = d.batch;
             tr.children[4].textContent = d.production_date;
@@ -215,9 +224,8 @@
             var ccb = card.querySelector('.rowSel');
             ccb.dataset.no = d.factory_no;
             ccb.checked = !!selected[d.factory_no];
-            var vals = [d.factory_no, d.model, d.batch, d.production_date];
             card.querySelectorAll('.r').forEach(function (r, i) {
-                if (i >= 1 && i <= 4) r.lastElementChild.textContent = vals[i - 1];
+                if (i >= 2 && i <= 4) r.lastElementChild.textContent = vals[i - 1];
             });
             cards.appendChild(card);
         });
