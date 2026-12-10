@@ -181,7 +181,7 @@
             html += '<button type="button" data-edit="' + d.factory_no + '">修改</button> ';
             html += '<button type="button" class="danger" data-del="' + d.factory_no + '">删除</button> ';
         }
-        html += '<a href="' + API_BASE + '/api/devices/' + encodeURIComponent(d.factory_no) + '/qr.png" target="_blank">二维码</a>';
+        html += '<button type="button" data-qr="' + d.factory_no + '">下载二维码</button>';
         return html;
     }
 
@@ -223,6 +223,32 @@
         document.querySelectorAll('[data-del]').forEach(function (b) {
             b.addEventListener('click', function () { doDelete(b.dataset.del); });
         });
+        document.querySelectorAll('[data-qr]').forEach(function (b) {
+            b.addEventListener('click', function () { downloadQr(b.dataset.qr); });
+        });
+    }
+
+    // 下载二维码 PNG。二维码内容为追溯页地址，扫码可看到该设备信息。
+    // 使用 fetch+Blob 触发下载，文件名为出厂编号，避免跨域时 a[download] 失效。
+    function downloadQr(no) {
+        var url = API_BASE + '/api/devices/' + encodeURIComponent(no) + '/qr.png';
+        setMsg('正在生成二维码…', 'ok');
+        fetch(url)
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function (blob) {
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = no.replace(/[\\\/:*?"<>|]/g, '_') + '.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+                setMsg('已下载二维码：' + no, 'ok');
+            })
+            .catch(function (e) { setMsg('二维码下载失败：' + e.message); });
     }
 
     function openEdit(no) {
