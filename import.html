@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批量导入</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; background: #f5f5f5; margin: 0; padding: 24px 16px; color: #0a0a0a; -webkit-font-smoothing: antialiased; }
+        .wrap { max-width: 1040px; margin: 0 auto; }
+        h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.33; margin: 8px 0 16px; }
+        nav { display: flex; gap: 8px; margin-bottom: 16px; font-size: 14px; flex-wrap: wrap; }
+        nav a { color: #171717; text-decoration: none; padding: 0 14px; line-height: 34px; height: 34px; border-radius: 18px; background: #f5f5f5; font-weight: 500; transition: background-color .15s; }
+        nav a:hover { background: #e5e5e5; }
+        nav a.on { background: #0a0a0a; color: #fafafa; }
+        nav a.on:hover { background: #171717; }
+        .panel { background: #fff; border: 1px solid #e5e5e5; border-radius: 24px; padding: 20px; margin-bottom: 16px; box-shadow: 0 0 0 1px rgba(23,23,23,0.04), 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px -1px rgba(0,0,0,0.06); }
+        .panel h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+        .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .login { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .login .state { flex: 1; font-size: 13px; color: #737373; }
+        input[type="file"] { font: inherit; font-size: 14px; max-width: 100%; }
+        button { font: inherit; font-size: 13px; font-weight: 500; height: 34px; padding: 0 14px; border-radius: 18px; cursor: pointer; border: 0; background: #f5f5f5; color: #0a0a0a; display: inline-flex; align-items: center; transition: background-color .15s, transform .05s; }
+        button:hover { background: #e5e5e5; }
+        button:active { transform: translateY(1px); }
+        button.primary { background: #0052A5; color: #fafafa; }
+        button.primary:hover { background: #00437f; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        .msg { font-size: 13px; border-radius: 18px; padding: 10px 16px; margin: 12px 0; display: none; }
+        .msg.err { color: #e7000b; background: #fff5f5; border: 1px solid #ffd1d3; }
+        .msg.ok { color: #0a7d3b; background: #f0fdf4; border: 1px solid #bbf7d0; }
+        .msg.show { display: block; }
+        .hidden { display: none !important; }
+        .muted { font-size: 12px; line-height: 1.6; color: #737373; }
+        ul.tips { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.8; color: #171717; }
+        .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .stat { background: #f5f5f5; border-radius: 18px; padding: 10px 16px; font-size: 13px; }
+        .stat b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+        .stat.new b { color: #0052A5; }
+        .stat.err b { color: #e7000b; }
+        .scroll { overflow-x: auto; border: 1px solid #e5e5e5; border-radius: 18px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; background: #fff; min-width: 640px; }
+        th, td { border-bottom: 1px solid #e5e5e5; padding: 10px 12px; text-align: left; vertical-align: middle; }
+        tr:last-child td { border-bottom: 0; }
+        th { background: #fafafa; font-weight: 500; font-size: 12px; color: #737373; white-space: nowrap; }
+        .tag { display: inline-block; border-radius: 10px; padding: 2px 10px; font-size: 12px; white-space: nowrap; }
+        .tag.new { background: #e8f1fb; color: #0052A5; }
+        .tag.duplicate { background: #f5f5f5; color: #737373; }
+        .tag.error { background: #fff0f0; color: #e7000b; }
+        @media (max-width: 640px) { body { padding: 16px 12px; } }
+    </style>
+<script src="auth.js"></script>
+</head>
+<body>
+<div class="wrap">
+    <h1>批量导入</h1>
+    <nav>
+        <a href="entry.html">录入设备</a>
+        <a href="import.html" class="on">批量导入</a>
+        <a href="list.html">设备列表</a>
+    </nav>
+
+    <div class="panel login">
+        <div class="state" id="loginState">正在检查登录状态…</div>
+        <button type="button" id="btnLogout">退出登录</button>
+    </div>
+
+    <div class="panel">
+        <h2>导入说明</h2>
+        <ul class="tips">
+            <li>支持 xlsx、xls、csv、tsv、txt，单个文件不超过 5 MB、2000 行。第一行必须是列名。</li>
+            <li>必填列：出厂编号、产品型号、生产批次、生产日期。可选列：保修期限（不填默认「整机保修2年」）。</li>
+            <li>出厂编号格式为 OLY- 加 10 位数字。生产日期可写 2026年5月7日、2026-05-07 或 2026/5/7，导入后统一显示为 2026年5月7日。</li>
+            <li>已存在的出厂编号会跳过，不会覆盖已有数据。有错误的行不会导入，其余行不受影响。</li>
+            <li>本页只导入基本信息。原材料、生产过程、工序人员、出厂检验需要单独录入。</li>
+        </ul>
+        <div class="toolbar" style="margin-top:14px">
+            <button type="button" id="btnTemplate">下载模板（CSV）</button>
+            <span class="muted">模板可直接用 Excel 打开，编辑后另存为 xlsx 或 csv 都可以。</span>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>选择文件</h2>
+        <div class="toolbar">
+            <input type="file" id="file" accept=".xlsx,.xls,.csv,.tsv,.txt">
+            <button type="button" class="primary" id="btnCheck" disabled>检查文件</button>
+        </div>
+        <div class="muted" style="margin-top:8px">检查只做预览，不会写入数据库。确认结果无误后再点「确认导入」。</div>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <div class="panel hidden" id="result">
+        <h2 id="resultTitle">检查结果</h2>
+        <div class="stats">
+            <div class="stat">总行数<b id="sTotal">0</b></div>
+            <div class="stat new"><span id="sNewLabel">将新增</span><b id="sNew">0</b></div>
+            <div class="stat">跳过（已存在）<b id="sDup">0</b></div>
+            <div class="stat err">有错误<b id="sErr">0</b></div>
+        </div>
+        <div class="toolbar" style="margin-bottom:12px">
+            <button type="button" class="primary" id="btnConfirm" disabled>确认导入</button>
+            <label class="muted"><input type="checkbox" id="onlyProblem"> 只看有问题的行</label>
+        </div>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>行号</th><th>出厂编号</th><th>产品型号</th><th>生产批次</th><th>生产日期</th><th>结果</th></tr></thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var DA = window.DeviceAuth;
+    var $ = function (id) { return document.getElementById(id); };
+    var STATUS_TEXT = { new: '将新增', duplicate: '跳过', error: '有错误' };
+    var lastResult = null;   // 最近一次检查的结果；非空才允许「确认导入」
+    var shown = null;        // 当前表格展示的结果（导入完成后也保留，用于显示明细）
+    var busy = false;
+
+    // 导入必须登录：未登录则跳转到登录页，登录后回到本页
+    if (!DA.requireLogin('import.html')) return;
+
+    var role = DA.role();
+    var canImport = role === 'admin' || role === 'editor';
+    $('loginState').textContent = '已登录：' + (role || '未知角色') + (canImport ? '' : '。只读账号不能导入');
+
+    $('btnLogout').addEventListener('click', function () {
+        DA.logout();
+        location.replace('admin-login.html?next=import.html');
+    });
+
+    function setMsg(text, kind) {
+        var m = $('msg');
+        m.textContent = text || '';
+        m.className = text ? 'msg show ' + (kind || 'err') : 'msg';
+    }
+
+    function refreshButtons() {
+        var hasFile = $('file').files.length > 0;
+        $('btnCheck').disabled = busy || !canImport || !hasFile;
+        $('btnConfirm').disabled = busy || !canImport || !lastResult || lastResult.inserted === 0;
+    }
+
+    // 上传文件到导入接口。auth.js 的 api() 只发 JSON，这里直接用 fetch 发 multipart，其余处理保持一致。
+    function upload(dryRun) {
+        var fd = new FormData();
+        fd.append('file', $('file').files[0]);
+        var t = DA.token();
+        return fetch(DA.API_BASE + '/api/devices/import?dry_run=' + (dryRun ? 'true' : 'false'), {
+            method: 'POST',
+            headers: t ? { 'Authorization': 'Bearer ' + t } : {},
+            body: fd
+        }).then(function (res) {
+            return res.text().then(function (text) {
+                var data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+                if (res.status === 401) {
+                    DA.logout();
+                    throw new Error('登录已失效，请重新登录');
+                }
+                if (!res.ok) {
+                    var d = data && data.detail;
+                    if (Array.isArray(d)) d = d.map(function (x) { return x.msg; }).join('；');
+                    throw new Error(d || ('HTTP ' + res.status));
+                }
+                return data;
+            });
+        });
+    }
+
+    function td(text) {
+        var c = document.createElement('td');
+        c.textContent = text == null ? '' : text;
+        return c;
+    }
+
+    function renderRows() {
+        var tb = $('rows');
+        var only = $('onlyProblem').checked;
+        tb.textContent = '';
+        (shown.items || []).forEach(function (it) {
+            if (only && it.status === 'new') return;
+            var tr = document.createElement('tr');
+            tr.appendChild(td(it.row));
+            tr.appendChild(td(it.factory_no));
+            tr.appendChild(td(it.model));
+            tr.appendChild(td(it.batch));
+            tr.appendChild(td(it.production_date));
+            var c = document.createElement('td');
+            var tag = document.createElement('span');
+            tag.className = 'tag ' + it.status;
+            tag.textContent = STATUS_TEXT[it.status] || it.status;
+            c.appendChild(tag);
+            if (it.message) {
+                var m = document.createElement('span');
+                m.className = 'muted';
+                m.style.marginLeft = '8px';
+                m.textContent = it.message;
+                c.appendChild(m);
+            }
+            tr.appendChild(c);
+            tb.appendChild(tr);
+        });
+    }
+
+    function showResult(r, done) {
+        shown = r;
+        lastResult = done ? null : r;
+        var errCount = (r.items || []).filter(function (i) { return i.status === 'error'; }).length;
+        $('result').classList.remove('hidden');
+        $('resultTitle').textContent = done ? '导入完成' : '检查结果（尚未写入）';
+        $('sNewLabel').textContent = done ? '已新增' : '将新增';
+        $('sTotal').textContent = r.total;
+        $('sNew').textContent = r.inserted;
+        $('sDup').textContent = r.skipped;
+        $('sErr').textContent = errCount;
+        $('btnConfirm').textContent = r.inserted > 0 ? ('确认导入 ' + r.inserted + ' 台') : '确认导入';
+        renderRows();
+        refreshButtons();
+    }
+
+    function clearResult() {
+        lastResult = null;
+        shown = null;
+        $('result').classList.add('hidden');
+        setMsg('');
+        refreshButtons();
+    }
+
+    // 换文件后必须重新检查，避免确认导入的内容与预览不一致
+    $('file').addEventListener('change', clearResult);
+    $('onlyProblem').addEventListener('change', function () { if (shown) renderRows(); });
+
+    $('btnCheck').addEventListener('click', function () {
+        busy = true; refreshButtons(); setMsg('');
+        $('btnCheck').textContent = '检查中…';
+        upload(true).then(function (r) {
+            showResult(r, false);
+            if (r.total === 0) setMsg('文件里没有数据行', 'err');
+            else if (r.inserted === 0) setMsg('没有可新增的行，请查看下表原因', 'err');
+        }).catch(function (e) {
+            clearResult();
+            setMsg(e.message, 'err');
+            if (!DA.token()) setTimeout(function () { location.replace('admin-login.html?next=import.html'); }, 1200);
+        }).then(function () {
+            busy = false; $('btnCheck').textContent = '检查文件'; refreshButtons();
+        });
+    });
+
+    $('btnConfirm').addEventListener('click', function () {
+        if (!lastResult || !lastResult.inserted) return;
+        var n = lastResult.inserted;
+        if (!window.confirm('确认导入 ' + n + ' 台设备？导入后可在设备列表中修改或删除。')) return;
+        busy = true; refreshButtons(); setMsg('');
+        $('btnConfirm').textContent = '导入中…';
+        upload(false).then(function (r) {
+            showResult(r, true);
+            setMsg('已导入 ' + r.inserted + ' 台，跳过 ' + r.skipped + ' 台' + (r.errors.length ? '，' + r.errors.length + ' 行有错误未导入' : '') + '。', 'ok');
+            $('file').value = '';
+        }).catch(function (e) {
+            setMsg('导入失败：' + e.message + '。请重新检查文件后再试。', 'err');
+        }).then(function () {
+            busy = false; refreshButtons();
+        });
+    });
+
+    // 模板：UTF-8 带 BOM 的 CSV，Excel 直接打开不乱码
+    $('btnTemplate').addEventListener('click', function () {
+        var csv = '﻿出厂编号,产品型号,生产批次,生产日期,保修期限\r\n' +
+                  'OLY-2026050001,E15,2026-05-001,2026年5月7日,整机保修2年\r\n';
+        var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        var a = document.createElement('a');
+        a.href = url; a.download = '设备导入模板.csv';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+
+    refreshButtons();
+})();
+</script>
+</body>
+</html>
