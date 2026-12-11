@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账号管理</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; background: #f5f5f5; margin: 0; padding: 24px 16px; color: #0a0a0a; -webkit-font-smoothing: antialiased; }
+        .wrap { max-width: 1040px; margin: 0 auto; }
+        h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.33; margin: 8px 0 16px; }
+        nav { display: flex; gap: 8px; margin-bottom: 16px; font-size: 14px; flex-wrap: wrap; }
+        nav a { color: #171717; text-decoration: none; padding: 0 14px; line-height: 34px; height: 34px; border-radius: 18px; background: #f5f5f5; font-weight: 500; transition: background-color .15s; }
+        nav a:hover { background: #e5e5e5; }
+        nav a.on { background: #0a0a0a; color: #fafafa; }
+        nav a.on:hover { background: #171717; }
+        .panel { background: #fff; border: 1px solid #e5e5e5; border-radius: 24px; padding: 20px; margin-bottom: 16px; box-shadow: 0 0 0 1px rgba(23,23,23,0.04), 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px -1px rgba(0,0,0,0.06); }
+        .panel h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+        .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+        .login { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .login .state { flex: 1; font-size: 13px; color: #737373; }
+        label { display: flex; flex-direction: column; font-size: 13px; font-weight: 500; color: #171717; gap: 6px; }
+        input, select { font: inherit; font-size: 14px; color: #0a0a0a; padding: 0 12px; height: 40px; background: #f5f5f5; border: 1px solid transparent; border-radius: 18px; outline: none; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+        input::placeholder { color: #737373; }
+        input:focus, select:focus { background: #fff; border-color: #0052A5; box-shadow: 0 0 0 3px rgba(0,82,165,0.12); }
+        button { font: inherit; font-size: 13px; font-weight: 500; height: 34px; padding: 0 14px; border-radius: 18px; cursor: pointer; border: 0; background: #f5f5f5; color: #0a0a0a; display: inline-flex; align-items: center; transition: background-color .15s, transform .05s; }
+        button:hover { background: #e5e5e5; }
+        button:active { transform: translateY(1px); }
+        button.primary { background: #0052A5; color: #fafafa; }
+        button.primary:hover { background: #00437f; }
+        button.danger { background: #fff0f0; color: #e7000b; }
+        button.danger:hover { background: #ffe1e1; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        .msg { font-size: 13px; border-radius: 18px; padding: 10px 16px; margin: 12px 0; display: none; }
+        .msg.err { color: #e7000b; background: #fff5f5; border: 1px solid #ffd1d3; }
+        .msg.ok { color: #0a7d3b; background: #f0fdf4; border: 1px solid #bbf7d0; }
+        .msg.show { display: block; }
+        .hidden { display: none !important; }
+        .muted { font-size: 12px; line-height: 1.6; color: #737373; }
+        .scroll { overflow-x: auto; border: 1px solid #e5e5e5; border-radius: 18px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; background: #fff; min-width: 640px; }
+        th, td { border-bottom: 1px solid #e5e5e5; padding: 10px 12px; text-align: left; vertical-align: middle; }
+        tr:last-child td { border-bottom: 0; }
+        th { background: #fafafa; font-weight: 500; font-size: 12px; color: #737373; white-space: nowrap; }
+        td.act { white-space: nowrap; display: flex; gap: 6px; flex-wrap: wrap; }
+        tr.off td { color: #737373; }
+        .tag { display: inline-block; border-radius: 10px; padding: 2px 10px; font-size: 12px; white-space: nowrap; }
+        .tag.on { background: #e8f1fb; color: #0052A5; }
+        .tag.off { background: #f5f5f5; color: #737373; }
+        .modal { position: fixed; inset: 0; background: rgba(10,10,10,.4); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .box { background: #fff; border: 1px solid #e5e5e5; border-radius: 24px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .box h2 { font-size: 18px; margin: 0 0 14px; }
+        .box .col { display: flex; flex-direction: column; gap: 12px; }
+        .box .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+        @media (max-width: 640px) {
+            body { padding: 16px 12px; }
+            /* 手机上把表格每行改成卡片，操作按钮不用横向滑动 */
+            .scroll { border: 0; overflow: visible; border-radius: 0; }
+            table, tbody, tr, td { display: block; min-width: 0; width: 100%; }
+            thead { display: none; }
+            tr { background: #fff; border: 1px solid #e5e5e5; border-radius: 18px; padding: 10px 14px; margin-bottom: 10px; }
+            td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+            td::before { content: attr(data-label); color: #737373; font-size: 12px; flex: none; }
+            td.act { justify-content: flex-end; padding-top: 8px; }
+            td.act::before { content: none; }
+        }
+    </style>
+<script src="auth.js"></script>
+</head>
+<body>
+<div class="wrap">
+    <h1>账号管理</h1>
+    <nav>
+        <a href="entry.html">录入设备</a>
+        <a href="import.html">批量导入</a>
+        <a href="list.html">设备列表</a>
+        <a href="users.html" class="on">账号管理</a>
+    </nav>
+
+    <div class="panel login">
+        <div class="state" id="loginState">正在检查登录状态…</div>
+        <button type="button" id="btnLogout">退出登录</button>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <div id="denied" class="panel hidden">只有管理员可以管理账号。请用管理员账号登录。</div>
+
+    <div id="main" class="hidden">
+        <div class="panel">
+            <h2>新增账号</h2>
+            <form id="createForm" class="toolbar" autocomplete="off">
+                <label>用户名（建议用真实姓名或工号）<input id="nUser" required minlength="2" maxlength="64" style="width:220px"></label>
+                <label>初始密码（至少 6 位）<input id="nPass" type="password" required minlength="6" maxlength="128" autocomplete="new-password" style="width:200px"></label>
+                <label>角色
+                    <select id="nRole">
+                        <option value="editor">录入员</option>
+                        <option value="viewer">只读</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                </label>
+                <button type="submit" class="primary" id="btnCreate">新增</button>
+            </form>
+            <div class="muted" style="margin-top:8px">每人一个账号，操作记录才能追溯到人。管理员可以修改和删除设备，也可以管理账号。</div>
+        </div>
+
+        <div class="panel">
+            <h2>账号列表 <span class="muted" id="count"></span></h2>
+            <div class="scroll">
+                <table>
+                    <thead><tr><th>用户名</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <div class="muted" style="margin-top:10px">
+                停用后该账号立即不能登录，已登录的页面下一次操作也会失效，操作记录保留，随时可以重新启用。<br>
+                只有从未做过任何操作的账号才能删除。离职人员请用「停用」。
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 重置密码弹窗 -->
+<div id="pwModal" class="modal hidden">
+    <div class="box">
+        <h2>重置密码：<span id="pwName"></span></h2>
+        <div class="col">
+            <label>新密码（至少 6 位）<input id="pwNew" type="password" minlength="6" maxlength="128" autocomplete="new-password"></label>
+            <label>再输入一次<input id="pwNew2" type="password" minlength="6" maxlength="128" autocomplete="new-password"></label>
+            <div class="muted">新密码请你亲自告诉对方。系统不会显示或记录密码内容。</div>
+        </div>
+        <div class="btns">
+            <button type="button" id="pwCancel">取消</button>
+            <button type="button" class="primary" id="pwSave">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var DA = window.DeviceAuth;
+    var $ = function (id) { return document.getElementById(id); };
+    var ROLE_TEXT = { admin: '管理员', editor: '录入员', viewer: '只读' };
+    var users = [];
+    var myName = null;
+    var pwTarget = null;
+
+    // 必须登录；只有管理员能进入，权限最终由后端校验
+    if (!DA.requireLogin('users.html')) return;
+
+    function jwtName() {
+        try {
+            var p = DA.token().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(atob(p)).sub || null;
+        } catch (e) { return null; }
+    }
+
+    var role = DA.role();
+    myName = jwtName();
+    $('loginState').textContent = '已登录：' + (myName || '') + '（' + (ROLE_TEXT[role] || role || '未知角色') + '）';
+
+    $('btnLogout').addEventListener('click', function () {
+        DA.logout();
+        location.replace('admin-login.html?next=users.html');
+    });
+
+    function setMsg(text, kind) {
+        var m = $('msg');
+        m.textContent = text || '';
+        m.className = text ? 'msg show ' + (kind || 'err') : 'msg';
+    }
+
+    function fail(e) {
+        setMsg(e.message, 'err');
+        if (!DA.token()) setTimeout(function () { location.replace('admin-login.html?next=users.html'); }, 1200);
+    }
+
+    function fmtTime(s) {
+        if (!s) return '';
+        var d = new Date(s + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z'));
+        return isNaN(d) ? s : d.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function btn(text, cls, handler) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        if (cls) b.className = cls;
+        b.addEventListener('click', handler);
+        return b;
+    }
+
+    function render() {
+        var tb = $('rows');
+        tb.textContent = '';
+        $('count').textContent = '共 ' + users.length + ' 个';
+        users.forEach(function (u) {
+            var self = u.username === myName;
+            var tr = document.createElement('tr');
+            if (!u.is_active) tr.className = 'off';
+            function td(t, label) { var c = document.createElement('td'); c.textContent = t; c.setAttribute('data-label', label); return c; }
+            tr.appendChild(td(u.username + (self ? '（我）' : ''), '用户名'));
+
+            var tdRole = document.createElement('td');
+            tdRole.setAttribute('data-label', '角色');
+            var sel = document.createElement('select');
+            sel.style.height = '34px';
+            ['editor', 'viewer', 'admin'].forEach(function (r) {
+                var o = document.createElement('option');
+                o.value = r; o.textContent = ROLE_TEXT[r];
+                if (u.role === r) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.disabled = self; // 不能改自己的角色，避免把最后一个管理员降级
+            sel.addEventListener('change', function () {
+                var to = sel.value;
+                if (!window.confirm('把 ' + u.username + ' 的角色改为「' + ROLE_TEXT[to] + '」？')) { sel.value = u.role; return; }
+                patch(u, { role: to }, '已把 ' + u.username + ' 的角色改为' + ROLE_TEXT[to]);
+            });
+            tdRole.appendChild(sel);
+            tr.appendChild(tdRole);
+
+            var tdSt = document.createElement('td');
+            tdSt.setAttribute('data-label', '状态');
+            var tag = document.createElement('span');
+            tag.className = 'tag ' + (u.is_active ? 'on' : 'off');
+            tag.textContent = u.is_active ? '启用' : '已停用';
+            tdSt.appendChild(tag);
+            tr.appendChild(tdSt);
+
+            tr.appendChild(td(fmtTime(u.created_at), '创建时间'));
+
+            var act = document.createElement('td');
+            act.className = 'act';
+            act.appendChild(btn('重置密码', '', function () { openPw(u); }));
+            if (!self) {
+                if (u.is_active) {
+                    act.appendChild(btn('停用', 'danger', function () {
+                        if (!window.confirm('停用 ' + u.username + '？停用后立即不能登录，操作记录保留，可随时重新启用。')) return;
+                        patch(u, { is_active: false }, '已停用 ' + u.username);
+                    }));
+                } else {
+                    act.appendChild(btn('启用', 'primary', function () {
+                        patch(u, { is_active: true }, '已启用 ' + u.username);
+                    }));
+                }
+                act.appendChild(btn('删除', 'danger', function () {
+                    if (!window.confirm('删除 ' + u.username + '？此操作不可恢复。\n只有从未做过任何操作的账号才能删除，否则请使用「停用」。')) return;
+                    DA.api('/api/users/' + u.id, { method: 'DELETE' })
+                        .then(function () { setMsg('已删除 ' + u.username, 'ok'); return load(); })
+                        .catch(fail);
+                }));
+            }
+            tr.appendChild(act);
+            tb.appendChild(tr);
+        });
+    }
+
+    function load() {
+        return DA.api('/api/users').then(function (d) { users = d || []; render(); }).catch(function (e) {
+            if (/权限不足|需要管理员/.test(e.message)) {
+                $('main').classList.add('hidden');
+                $('denied').classList.remove('hidden');
+                return;
+            }
+            fail(e);
+        });
+    }
+
+    function patch(u, body, okText) {
+        setMsg('');
+        return DA.api('/api/users/' + u.id, { method: 'PATCH', body: body })
+            .then(function () { setMsg(okText, 'ok'); return load(); })
+            .catch(function (e) { setMsg(e.message, 'err'); return load(); });
+    }
+
+    $('createForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        setMsg('');
+        var name = $('nUser').value.trim();
+        $('btnCreate').disabled = true;
+        DA.api('/api/users', { method: 'POST', body: { username: name, password: $('nPass').value, role: $('nRole').value } })
+            .then(function () {
+                setMsg('已新增账号 ' + name + '（' + ROLE_TEXT[$('nRole').value] + '）。请把初始密码亲自告诉对方，并提醒尽快修改。', 'ok');
+                $('createForm').reset();
+                return load();
+            })
+            .catch(fail)
+            .then(function () { $('btnCreate').disabled = false; });
+    });
+
+    function openPw(u) {
+        pwTarget = u;
+        $('pwName').textContent = u.username;
+        $('pwNew').value = ''; $('pwNew2').value = '';
+        $('pwModal').classList.remove('hidden');
+        $('pwNew').focus();
+    }
+    function closePw() { pwTarget = null; $('pwNew').value = ''; $('pwNew2').value = ''; $('pwModal').classList.add('hidden'); }
+    $('pwCancel').addEventListener('click', closePw);
+    $('pwSave').addEventListener('click', function () {
+        var a = $('pwNew').value, b = $('pwNew2').value;
+        if (a.length < 6) { setMsg('密码至少 6 位', 'err'); return; }
+        if (a !== b) { setMsg('两次输入的密码不一致', 'err'); return; }
+        var u = pwTarget;
+        $('pwSave').disabled = true;
+        DA.api('/api/users/' + u.id, { method: 'PATCH', body: { password: a } })
+            .then(function () { closePw(); setMsg('已重置 ' + u.username + ' 的密码。请亲自告诉对方新密码。', 'ok'); })
+            .catch(function (e) { setMsg(e.message, 'err'); })
+            .then(function () { $('pwSave').disabled = false; });
+    });
+
+    if (role !== 'admin') {
+        $('denied').classList.remove('hidden');
+    } else {
+        $('main').classList.remove('hidden');
+        load();
+    }
+})();
+</script>
+</body>
+</html>

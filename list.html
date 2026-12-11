@@ -69,7 +69,9 @@
         <a href="entry.html">录入设备</a>
         <a href="import.html">批量导入</a>
         <a href="list.html" class="on">设备列表</a>
+        <a href="users.html" id="navUsers" class="hidden">账号管理</a>
     </nav>
+    <script>if (window.DeviceAuth && DeviceAuth.role() === 'admin') document.getElementById('navUsers').classList.remove('hidden');</script>
 
     <div class="panel">
         <div class="toolbar">
