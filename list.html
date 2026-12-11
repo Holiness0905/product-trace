@@ -99,6 +99,7 @@
             </label>
             <button type="button" class="primary" id="btnSearch">查询</button>
             <button type="button" id="btnReset">清空筛选</button>
+            <button type="button" id="btnExport" class="hidden">导出 Excel</button>
             <span class="muted" id="count"></span>
         </div>
         <div class="muted" style="margin-top:8px">列表无需登录即可查看。修改和删除需要管理员账号登录。</div>
@@ -169,6 +170,7 @@
         $('loginState').textContent = logged ? ('已登录：' + r) : '未登录。修改和删除需要管理员或录入员账号。';
         $('linkLogin').classList.toggle('hidden', logged);
         $('btnLogout').classList.toggle('hidden', !logged);
+        $('btnExport').classList.toggle('hidden', !logged);
         render();
     }
 
@@ -316,6 +318,36 @@
             });
     }
 
+    // 导出 Excel：沿用当前筛选条件，需登录令牌；返回 Blob 后保存为文件
+    function exportExcel() {
+        var t = DA.token();
+        if (!t) { setMsg('请先登录后再导出'); return; }
+        setMsg('正在生成 Excel…', 'ok');
+        $('btnExport').disabled = true;
+        fetch(DA.API_BASE + '/api/devices/export' + buildQuery(), {
+            headers: { 'Authorization': 'Bearer ' + t }
+        }).then(function (r) {
+            if (r.status === 401) { DA.logout(); throw new Error('登录已失效，请重新登录'); }
+            if (!r.ok) throw new Error('导出失败：HTTP ' + r.status);
+            var name = 'devices.xlsx';
+            var cd = r.headers.get('Content-Disposition') || '';
+            var m = cd.match(/filename\*=UTF-8''([^;]+)/);
+            if (m) name = decodeURIComponent(m[1]);
+            return r.blob().then(function (blob) {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url; a.download = name;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                setMsg('已导出，文件名为 ' + name, 'ok');
+            });
+        }).catch(function (e) {
+            setMsg(e.message);
+        }).then(function () {
+            $('btnExport').disabled = false;
+        });
+    }
+
     function saveBlob(blob, no) {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -442,6 +474,7 @@
     });
 
     $('btnSearch').addEventListener('click', loadList);
+    $('btnExport').addEventListener('click', exportExcel);
     $('btnReset').addEventListener('click', function () {
         ['kw', 'fModel', 'fBatch', 'fFrom', 'fTo'].forEach(function (id) { $(id).value = ''; });
         $('fStatus').value = '';
